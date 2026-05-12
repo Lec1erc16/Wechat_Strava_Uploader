@@ -60,11 +60,6 @@ python -m src.app.main run
 python -m src.app.main scan
 ```
 
-## 截图
-- GUI 首页截图：`doc/screenshots/gui-home.png`
-- 配置与授权截图：`doc/screenshots/gui-auth.png`
-- 上传日志截图：`doc/screenshots/gui-logs.png`
-
 ## FAQ
 Q: 为什么点“换取 Token 并保存”失败？
 A: 先检查 `.env` 中的 `STRAVA_CLIENT_ID` 和 `STRAVA_CLIENT_SECRET` 是否正确，再确认授权回调 URL 与 Strava 应用设置一致。
