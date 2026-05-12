@@ -7,4 +7,7 @@ __all__ = [
     "watcher",
     "service",
     "doctor",
+    "auth",
+    "envfile",
+    "gui",
 ]

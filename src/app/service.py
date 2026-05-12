@@ -1,6 +1,8 @@
 ﻿from __future__ import annotations
 
 import logging
+import threading
+import time
 from pathlib import Path
 
 from watchdog.observers import Observer
@@ -16,6 +18,8 @@ class UploadService:
         self.cfg = cfg
         self.log = logging.getLogger("UploadService")
         self.auth_blocked = False
+        self._observer: Observer | None = None
+        self._stop_event = threading.Event()
         self.dedup = DedupStore(cfg.state_db)
         self.client = StravaClient(
             access_token=cfg.strava_access_token,
@@ -69,7 +73,7 @@ class UploadService:
                 return
             self.log.error("Upload failed: %s (%s)", path.name, message)
 
-    def run(self) -> None:
+    def start(self) -> None:
         if self.cfg.scan_existing:
             self.scan_existing()
 
@@ -78,17 +82,29 @@ class UploadService:
             stable_checks=self.cfg.watch_stable_checks,
             stable_interval_sec=self.cfg.watch_stable_interval_sec,
         )
-        observer = Observer()
-        observer.schedule(handler, str(self.cfg.wechat_folder), recursive=True)
+        self._observer = Observer()
+        self._observer.schedule(handler, str(self.cfg.wechat_folder), recursive=True)
 
         self.log.info("Watching: %s", self.cfg.wechat_folder)
         self.log.info("Supported extensions: %s", ", ".join(SUPPORTED_EXTENSIONS))
         self.log.info("Press Ctrl+C to stop")
 
-        observer.start()
+        self._stop_event.clear()
+        self._observer.start()
+
+    def stop(self) -> None:
+        self._stop_event.set()
+        if self._observer is not None:
+            self._observer.stop()
+            self._observer.join(timeout=5)
+            self._observer = None
+
+    def run(self) -> None:
+        self.start()
         try:
-            observer.join()
+            while not self._stop_event.is_set():
+                time.sleep(0.5)
         except KeyboardInterrupt:
             self.log.info("Stopping watcher...")
-            observer.stop()
-            observer.join()
+        finally:
+            self.stop()
