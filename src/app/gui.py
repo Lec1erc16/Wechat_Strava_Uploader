@@ -7,7 +7,7 @@ import tkinter as tk
 import webbrowser
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 
-from .auth import build_authorize_url, exchange_code_for_tokens
+from .auth import build_authorize_url, exchange_code_for_tokens, extract_code_from_input
 from .config import ConfigError, load_config
 from .envfile import read_env, update_env
 from .service import UploadService
@@ -130,10 +130,15 @@ class WeChatUploaderGUI:
 
         code_row = len(fields)
         self.code_var = tk.StringVar()
-        ttk.Label(card, text="授权 Code", style="Card.TLabel").grid(row=code_row, column=0, sticky="w", pady=4)
+        ttk.Label(card, text="授权 Code/URL", style="Card.TLabel").grid(row=code_row, column=0, sticky="w", pady=4)
         ttk.Entry(card, textvariable=self.code_var, width=58).grid(row=code_row, column=1, sticky="we", pady=4)
+        ttk.Label(
+            card,
+            text="说明：先点击“打开授权页”，授权后复制浏览器地址栏完整 URL（或仅 code）粘贴到这里。",
+            style="Card.TLabel",
+        ).grid(row=code_row + 1, column=0, columnspan=2, sticky="w", pady=(0, 4))
 
-        btn_row = code_row + 1
+        btn_row = code_row + 2
         btns = ttk.Frame(card, style="Card.TFrame")
         btns.grid(row=btn_row, column=0, columnspan=2, sticky="we", pady=(6, 0))
         ttk.Button(btns, text="打开授权页", command=self.open_auth_page).pack(side=tk.LEFT)
@@ -246,11 +251,12 @@ class WeChatUploaderGUI:
         logging.getLogger("GUI").info("已打开授权页面")
 
     def exchange_code(self) -> None:
-        code = self.code_var.get().strip()
+        raw_input = self.code_var.get().strip()
+        code = extract_code_from_input(raw_input)
         client_id = self.client_id_var.get().strip()
         client_secret = self.client_secret_var.get().strip()
         if not code:
-            messagebox.showerror("参数缺失", "请输入授权 code")
+            messagebox.showerror("参数缺失", "请输入授权 code，或粘贴包含 code 参数的完整 URL")
             return
         if not client_id or not client_secret:
             messagebox.showerror("缺少配置", "请先填写 STRAVA_CLIENT_ID 和 STRAVA_CLIENT_SECRET")
